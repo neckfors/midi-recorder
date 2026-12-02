@@ -210,7 +210,6 @@
   }
 
   function remove(take) {
-    if (!confirm(`Delete Recording ${take.number}? This cannot be undone.`)) return;
     if (!Takes.remove(take.id)) return message('Could not delete the recording.');
     if (song?.id === take.id) {
       pause();
@@ -238,6 +237,30 @@
     return e;
   }
 
+  // the first press turns the button into the confirmation; pressing elsewhere or Escape takes it back
+  let armed = null; // { button, disarm }
+  const disarmUnless = target => { if (armed && armed.button !== target) { armed.disarm(); armed = null; } };
+  addEventListener('pointerdown', e => disarmUnless(e.target), true);
+  addEventListener('focusin', e => disarmUnless(e.target));
+  addEventListener('keydown', e => { if (e.key === 'Escape') disarmUnless(null); });
+
+  function askDelete(button, take) {
+    const idle = [button.textContent, button.getAttribute('aria-label')];
+    const set = (text, label, armed) => {
+      button.textContent = text;
+      button.setAttribute('aria-label', label);
+      button.classList.toggle('armed', armed);
+    };
+    const disarm = () => set(...idle, false);
+    button.onclick = e => {
+      if (!button.classList.contains('armed')) {
+        set('✓ Confirm', `Confirm deleting recording ${take.number}, this cannot be undone`, true);
+        armed = { button, disarm };
+      } else if (e.detail < 2) remove(take); // a double-click alone does not delete
+    };
+    return button;
+  }
+
   function showTakes() {
     const takes = Takes.list(), busy = !!(recording || countdown);
     $('noTakes').hidden = takes.length > 0;
@@ -256,7 +279,7 @@
       item.append(title,
         button(on ? '❚❚ Pause' : '▶ Listen', on ? 'btn main' : 'btn', () => listen(take), busy),
         button('↓ Download', 'btn', () => download(Takes.bytes(take), take.file), false),
-        button('✕ Delete', 'btn del', () => remove(take), busy));
+        askDelete(button('✕ Delete', 'btn del', null, busy), take));
       return item;
     }));
   }

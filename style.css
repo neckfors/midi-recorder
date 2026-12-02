@@ -51,7 +51,8 @@ a.btn:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
 .name{margin-right:auto;font-weight:600}
 .name small{display:block;color:#8b8da3;font-size:12px;font-weight:400}
 .item .btn{padding:8px 15px}
-.del{color:#fb7185;border-color:#fb718540}
+.del{color:#fb7185;border-color:#fb718540;min-width:118px}
+.item .del.armed{background:#e11d48;border-color:#e11d48;color:#fff}
 .speed{position:relative}
 .menu{position:absolute;z-index:4;bottom:calc(100% + 8px);right:0;display:flex;flex-direction:column;gap:2px;padding:6px;min-width:90px;background:#171724;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 12px 32px #000a}
 .menu button{border:0;background:none;border-radius:9px;padding:8px 14px;font-weight:600}

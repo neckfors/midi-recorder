@@ -17,7 +17,8 @@ and let them watch and hear how you played.
 ## Your recordings
 
 Every take is kept in the browser automatically and listed below the piano, where you can
-**Listen** to it again, **Download** it as a `.mid` file or **Delete** it. The list belongs to that
+**Listen** to it again, **Download** it as a `.mid` file or **Delete** it (press **Confirm**, which
+appears on the same button). The list belongs to that
 browser on that computer, and clearing the site data removes it, so download anything you want to keep.
 
 ## Watch a recording
