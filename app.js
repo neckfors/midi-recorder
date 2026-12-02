@@ -271,6 +271,9 @@
     $('playBtn').setAttribute('aria-label', $('playBtn').title);
     $('fileName').hidden = !song;
     $('fileName').textContent = song ? song.name : '';
+    const app = document.querySelector('.app'); // the glowing frame
+    app.classList.toggle('recording', !!recording);
+    app.classList.toggle('counting', !!countdown);
     $('timeBox').classList.toggle('recording', !!recording);
     $('timeBox').classList.toggle('counting', !!countdown);
     $('mode').textContent = countdown ? 'GET READY' : recording ? '● RECORDING' : playing ? 'PLAYING' : song ? 'PAUSED' : 'READY';
