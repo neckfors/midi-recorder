@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIDI Recorder</title>
+<meta name="description" content="Record your playing on a MIDI keyboard, save it as a .mid file and watch it back.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23a78bfa'/><text x='16' y='23' font-size='19' text-anchor='middle'>♪</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="logo"><i>♪</i>MIDI Recorder</span>
+    <span class="pill" id="status"><b></b><span id="statusText">Looking for a keyboard…</span></span>
+    <span class="pill file" id="fileName" hidden></span>
+    <button class="btn sp" id="soundBtn" aria-pressed="true">Sound on</button>
+    <button class="btn" id="openBtn">Open file</button>
+    <input type="file" id="fileInput" accept=".mid,.midi,audio/midi" hidden>
+  </header>
+
+  <div class="stage">
+    <div class="time" id="timeBox"><span id="clock">00:00</span><small id="mode">READY</small></div>
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <footer>
+    <button class="round rec" id="recBtn" aria-label="Record" title="Record"></button>
+    <button class="btn round main" id="playBtn" aria-label="Play" title="Play" disabled>▶</button>
+    <span class="mut" id="pos">0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position" disabled>
+    <span class="mut" id="dur">0:00</span>
+    <button class="btn" id="speedBtn" title="Playback speed">1×</button>
+    <button class="btn main" id="saveBtn" disabled>Save .mid file</button>
+  </footer>
+</div>
+
+<p class="note" id="message" role="status"></p>
+<p class="help">
+  No MIDI keyboard? Play on the computer keyboard: <kbd>A</kbd> to <kbd>'</kbd> are white keys,
+  the row above has the black keys, <kbd>Z</kbd>/<kbd>X</kbd> change octave (now <span id="octave">C4</span>),
+  <kbd>Space</kbd> is the sustain pedal.
+</p>
+<div class="drop" id="drop" hidden>Drop the .mid file to open it</div>
+
+<script src="midi-file.js"></script>
+<script src="synth.js"></script>
+<script src="roll.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

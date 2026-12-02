@@ -1,0 +1,315 @@
+// Input (MIDI and computer keyboard), recording, playback and files.
+(() => {
+  const $ = id => document.getElementById(id);
+  const now = () => performance.now() / 1000;
+
+  let recording = null;   // { start, events } while recording
+  let song = null;        // { events, notes, duration, name }
+  let playing = false;
+  let showSong = false;   // draw the song at the playback position
+  let position = 0, next = 0, lastTick = 0, speed = 1;
+  let unsaved = false;
+  let live = [];          // notes played live, on the performance clock
+
+  // ---------- notes ----------
+
+  function addNote(notes, open, data, t) {
+    const type = data[0] & 0xf0;
+    if (type !== 0x90 && type !== 0x80) return;
+    const key = `${data[0] & 0x0f}:${data[1]}`;
+    const old = open.get(key);
+    if (old) { old.e = t; open.delete(key); }
+    if (type === 0x90 && data[2] > 0) {
+      const note = { n: data[1], v: data[2], s: t, e: null };
+      notes.push(note);
+      open.set(key, note);
+    }
+  }
+
+  function makeSong(events, name) {
+    const notes = [], open = new Map();
+    for (const e of events) addNote(notes, open, e.data, e.t);
+    const duration = events.length ? events[events.length - 1].t : 0;
+    for (const note of open.values()) note.e = duration;
+    return { events, notes, duration, name };
+  }
+
+  // ---------- live input ----------
+
+  const liveOpen = new Map();
+
+  function input(data, t = now()) {
+    const type = data[0] & 0xf0;
+    if (type < 0x80 || type > 0xe0) return; // ignore clock, sysex and so on
+    Synth.handle('live', data);
+    addNote(live, liveOpen, data, t);
+    if (recording) recording.events.push({ t: Math.max(0, t - recording.start), data: [...data] });
+  }
+
+  // ---------- recording ----------
+
+  function startRecording() {
+    if (unsaved && !confirm('Your last recording is not saved. Record over it?')) return;
+    pause();
+    song = null;
+    showSong = false;
+    unsaved = false;
+    position = 0;
+    recording = { start: now(), events: [] };
+    message('');
+    update();
+  }
+
+  function stopRecording() {
+    const end = now() - recording.start;
+    const events = recording.events;
+    recording = null;
+    if (!events.some(e => (e.data[0] & 0xf0) === 0x90 && e.data[2] > 0)) {
+      message('Nothing was recorded. Play some notes while recording.');
+      update();
+      return;
+    }
+    // close anything still held, including the pedal
+    const held = new Map(), pedals = new Set();
+    for (const { data } of events) {
+      const type = data[0] & 0xf0, channel = data[0] & 0x0f;
+      if (type === 0x90 && data[2] > 0) held.set(`${channel}:${data[1]}`, [0x80 | channel, data[1], 0]);
+      else if (type === 0x90 || type === 0x80) held.delete(`${channel}:${data[1]}`);
+      else if (type === 0xb0 && data[1] === 64) data[2] >= 64 ? pedals.add(channel) : pedals.delete(channel);
+    }
+    for (const data of held.values()) events.push({ t: end, data });
+    for (const channel of pedals) events.push({ t: end, data: [0xb0 | channel, 64, 0] });
+    // cut the silence before the first note
+    const first = events.find(e => (e.data[0] & 0xf0) === 0x90 && e.data[2] > 0).t;
+    const cut = Math.max(0, first - 0.5);
+    for (const e of events) e.t = Math.max(0, e.t - cut);
+
+    const d = new Date(), two = n => String(n).padStart(2, '0');
+    const name = `recording-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.mid`;
+    song = makeSong(events, name);
+    unsaved = true;
+    position = 0;
+    message('Recording done. Press play to check it, then save the file.');
+    update();
+  }
+
+  // ---------- playback ----------
+
+  function seekTo(t) {
+    Synth.silence('play');
+    position = Math.min(Math.max(0, t), song.duration);
+    next = 0;
+    // restore the pedal state at the new position
+    while (next < song.events.length && song.events[next].t < position) {
+      const { data } = song.events[next++];
+      if ((data[0] & 0xf0) === 0xb0) Synth.handle('play', data);
+    }
+    showSong = true;
+  }
+
+  function play() {
+    if (!song || recording) return;
+    seekTo(position >= song.duration ? 0 : position);
+    playing = true;
+    lastTick = now();
+    update();
+  }
+
+  function pause() {
+    if (!playing) return;
+    playing = false;
+    Synth.silence('play');
+    update();
+  }
+
+  function tick() {
+    if (!playing) return;
+    const t = now();
+    position += (t - lastTick) * speed;
+    lastTick = t;
+    while (next < song.events.length && song.events[next].t <= position) Synth.handle('play', song.events[next++].data);
+    if (position >= song.duration + 0.8) {
+      position = song.duration;
+      pause();
+    }
+  }
+  setInterval(tick, 10);
+
+  // ---------- files ----------
+
+  function save() {
+    const url = URL.createObjectURL(new Blob([MidiFile.write(song.events)], { type: 'audio/midi' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = song.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    unsaved = false;
+    message(`Saved ${song.name} to your downloads folder.`);
+  }
+
+  async function open(file) {
+    if (!file || recording) return;
+    if (unsaved && !confirm('Your last recording is not saved. Open another file anyway?')) return;
+    try {
+      const loaded = makeSong(MidiFile.read(await file.arrayBuffer()), file.name);
+      if (!loaded.notes.length) throw new Error('There are no notes in this file.');
+      pause();
+      song = loaded;
+      unsaved = false;
+      position = 0;
+      live = [];
+      message('');
+      play();
+    } catch (error) {
+      message(`Could not open ${file.name}. ${error.message}`);
+    }
+  }
+
+  // ---------- screen ----------
+
+  const message = text => { $('message').textContent = text; };
+  const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  function update() {
+    $('recBtn').classList.toggle('on', !!recording);
+    $('recBtn').title = recording ? 'Stop recording' : 'Record';
+    $('recBtn').setAttribute('aria-label', $('recBtn').title);
+    $('playBtn').disabled = $('seek').disabled = !song;
+    $('saveBtn').disabled = !song;
+    $('openBtn').disabled = !!recording;
+    $('playBtn').textContent = playing ? '❚❚' : '▶';
+    $('playBtn').title = playing ? 'Pause' : 'Play';
+    $('playBtn').setAttribute('aria-label', $('playBtn').title);
+    $('fileName').hidden = !song;
+    $('fileName').textContent = song ? song.name : '';
+    $('timeBox').classList.toggle('recording', !!recording);
+    $('mode').textContent = recording ? '● RECORDING' : playing ? 'PLAYING' : song ? 'PAUSED' : 'READY';
+  }
+
+  function frame() {
+    const t = now();
+    const shown = Math.min(position, song ? song.duration : 0);
+    const elapsed = recording ? t - recording.start : shown;
+    $('clock').textContent = clockText(elapsed).padStart(5, '0');
+    $('pos').textContent = clockText(shown);
+    $('dur').textContent = clockText(song ? song.duration : 0);
+    if (!seeking) $('seek').value = song && song.duration ? Math.round(shown / song.duration * 1000) : 0;
+
+    // forget live notes that have scrolled far off the screen
+    live = live.filter(n => n.e === null || (t - n.e) * Roll.SPEED < 3000);
+    const layers = [{ notes: live, now: t }];
+    if (song && showSong) layers.unshift({ notes: song.notes, now: position });
+    Roll.draw(layers);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- controls ----------
+
+  let seeking = false;
+  $('recBtn').onclick = () => recording ? stopRecording() : startRecording();
+  $('playBtn').onclick = () => playing ? pause() : play();
+  $('saveBtn').onclick = save;
+  $('openBtn').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => { open(e.target.files[0]); e.target.value = ''; };
+  $('seek').oninput = e => { seeking = true; seekTo(e.target.value / 1000 * song.duration); lastTick = now(); };
+  $('seek').onchange = () => { seeking = false; };
+  $('speedBtn').onclick = () => {
+    const speeds = [1, 0.75, 0.5, 0.25, 1.5];
+    speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+    $('speedBtn').textContent = `${speed}×`;
+  };
+  $('soundBtn').onclick = () => {
+    const on = $('soundBtn').getAttribute('aria-pressed') !== 'true';
+    $('soundBtn').setAttribute('aria-pressed', on);
+    $('soundBtn').textContent = on ? 'Sound on' : 'Sound off';
+    Synth.setEnabled(on);
+  };
+  // browsers only start audio after a click or key press
+  addEventListener('pointerdown', Synth.wake, true);
+  addEventListener('keydown', Synth.wake, true);
+  // keep Space free for the sustain pedal
+  addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); });
+
+  let dragDepth = 0;
+  const hasFiles = e => e.dataTransfer.types.includes('Files');
+  addEventListener('dragenter', e => { if (hasFiles(e)) { dragDepth++; $('drop').hidden = false; } });
+  addEventListener('dragleave', e => { if (hasFiles(e) && --dragDepth <= 0) $('drop').hidden = true; });
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => {
+    e.preventDefault();
+    dragDepth = 0;
+    $('drop').hidden = true;
+    open(e.dataTransfer.files[0]);
+  });
+  addEventListener('beforeunload', e => { if (unsaved || recording) e.preventDefault(); });
+
+  // ---------- computer keyboard ----------
+
+  const layout = ['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF', 'KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ',
+    'KeyK', 'KeyO', 'KeyL', 'KeyP', 'Semicolon', 'Quote'];
+  const down = new Map(); // key code -> midi note
+  let octave = 4;
+
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const index = layout.indexOf(e.code);
+    if (index < 0 && !['Space', 'KeyZ', 'KeyX'].includes(e.code)) return;
+    if (e.code === 'Space' && e.target.matches('button') && e.target.matches(':focus-visible')) return;
+    e.preventDefault();
+    if (e.repeat || down.has(e.code)) return;
+    if (e.code === 'KeyZ' || e.code === 'KeyX') {
+      octave = Math.min(6, Math.max(1, octave + (e.code === 'KeyX' ? 1 : -1)));
+      $('octave').textContent = `C${octave}`;
+    } else if (e.code === 'Space') {
+      down.set(e.code, null);
+      input([0xb0, 64, 127]);
+    } else {
+      const note = (octave + 1) * 12 + index;
+      down.set(e.code, note);
+      input([0x90, note, e.shiftKey ? 120 : 85]);
+    }
+  });
+
+  function keyUp(code) {
+    if (!down.has(code)) return;
+    const note = down.get(code);
+    down.delete(code);
+    input(note === null ? [0xb0, 64, 0] : [0x80, note, 0]);
+  }
+  addEventListener('keyup', e => keyUp(e.code));
+  addEventListener('blur', () => [...down.keys()].forEach(keyUp));
+
+  // ---------- MIDI keyboard ----------
+
+  function status(text, ok) {
+    $('statusText').textContent = text;
+    $('status').classList.toggle('ok', ok);
+  }
+
+  async function connect() {
+    if (!navigator.requestMIDIAccess) {
+      status('No MIDI in this browser', false);
+      message('This browser cannot read MIDI keyboards. Use Chrome, Edge or Firefox on a computer. Opening files still works.');
+      return;
+    }
+    status('Waiting for permission…', false);
+    try {
+      const access = await navigator.requestMIDIAccess();
+      const refresh = () => {
+        const inputs = [...access.inputs.values()].filter(i => i.state === 'connected');
+        for (const i of inputs) i.onmidimessage = e => input(e.data, e.timeStamp / 1000);
+        status(inputs.length ? inputs.map(i => i.name).join(', ') : 'No MIDI keyboard found', inputs.length > 0);
+      };
+      access.onstatechange = refresh;
+      refresh();
+    } catch {
+      status('MIDI permission denied', false);
+      message('Allow MIDI access for this page in the browser settings, then reload.');
+    }
+  }
+
+  update();
+  requestAnimationFrame(frame);
+  connect();
+})();
