@@ -29,12 +29,34 @@
     g.fill();
   }
 
-  // layers: [{ notes, now }], each with its own clock
-  function draw(layers) {
+  const keyboard = () => {
     const white = width / whites;
     const keyHeight = Math.min(130, Math.max(60, white * 5.5));
-    const top = height - keyHeight - 3;
-    const place = k => k.black ? [k.at * white - white * 0.31, white * 0.62] : [k.at * white, white];
+    return { white, keyHeight, top: height - keyHeight - 3 };
+  };
+  const place = (k, white) => k.black ? [k.at * white - white * 0.31, white * 0.62] : [k.at * white, white];
+
+  // the key under a point on the screen, with how far down the key it is (0 to 1), or null
+  function keyAt(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect(), { white, keyHeight, top } = keyboard();
+    const x = clientX - rect.left, y = clientY - rect.top - top - 3;
+    if (y < 0 || y > keyHeight) return null;
+    for (const black of [true, false]) { // black keys lie on top
+      const h = black ? keyHeight * 0.62 : keyHeight;
+      if (y > h) continue;
+      const k = keys.find(k => {
+        if (!k || k.black !== black) return false;
+        const [left, w] = place(k, white);
+        return x >= left && x < left + w;
+      });
+      if (k) return { n: k.n, depth: y / h };
+    }
+    return null;
+  }
+
+  // layers: [{ notes, now }], each with its own clock
+  function draw(layers) {
+    const { white, keyHeight, top } = keyboard();
 
     g.clearRect(0, 0, width, height);
     g.fillStyle = '#ffffff0f';
@@ -54,7 +76,7 @@
         const bottom = top - (held ? 0 : (now - note.e) * SPEED);
         if (bottom < 0) continue;
         const head = top - (now - note.s) * SPEED;
-        const [x, w] = place(k);
+        const [x, w] = place(k, white);
         const h = Math.max(4, bottom - head);
         const [dark, light] = k.black ? ['#0ea5c6', '#a5f3fc'] : ['#8b5cf6', '#e9d5ff'];
         const fill = g.createLinearGradient(0, bottom - h, 0, bottom);
@@ -85,7 +107,7 @@
     for (const black of [false, true]) {
       for (const k of keys) {
         if (!k || k.black !== black) continue;
-        const [x, w] = place(k), on = pressed.has(k.n);
+        const [x, w] = place(k, white), on = pressed.has(k.n);
         const h = black ? keyHeight * 0.62 : keyHeight;
         const fill = g.createLinearGradient(0, top + 3, 0, top + 3 + h);
         const stops = on ? (black ? ['#0e7490', '#67e8f9'] : ['#8b5cf6', '#d8b4fe'])
@@ -100,5 +122,5 @@
     }
   }
 
-  globalThis.Roll = { draw, SPEED };
+  globalThis.Roll = { draw, keyAt, SPEED };
 })();

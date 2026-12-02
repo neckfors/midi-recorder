@@ -2,12 +2,12 @@
 // the samples have loaded, or if they cannot be fetched.
 // "source" keeps live playing and file playback apart.
 (() => {
-  let ctx = null, out = null, enabled = true;
+  let ctx = null, out = null, enabled = true, waking = false;
   const voices = new Map(); // "source:channel:note" -> voice
   const pedals = new Set(); // "source:channel"
 
   // Salamander Grand Piano by Alexander Holm (CC BY 3.0), one sample every third semitone from A0 to C8
-  const SAMPLES = 'https://tonejs.github.io/audio/salamander/';
+  const SAMPLES = 'samples/';
   const samples = new Map(); // midi note -> AudioBuffer
   const sampleName = n => ['C', 'Cs', 'D', 'Ds', 'E', 'F', 'Fs', 'G', 'Gs', 'A', 'As', 'B'][n % 12] + (Math.floor(n / 12) - 1);
 
@@ -22,7 +22,10 @@
 
   function wake() {
     init();
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended') {
+      waking = true; // so the very first click or key press is heard too
+      ctx.resume().finally(() => { waking = false; });
+    }
   }
 
   // resolves to true when every sample is ready
@@ -81,7 +84,7 @@
   }
 
   function noteOn(source, channel, note, velocity) {
-    if (!enabled || !ctx || ctx.state !== 'running' || channel === 9) return; // 9 = drums
+    if (!enabled || !ctx || (ctx.state !== 'running' && !waking) || channel === 9) return; // 9 = drums
     const key = `${source}:${channel}:${note}`;
     release(key, true);
     const level = (velocity / 127) ** 1.6;

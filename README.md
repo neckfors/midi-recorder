@@ -24,6 +24,11 @@ browser on that computer, and clearing the site data removes it, so download any
 Press **Open file** (or drop the file on the page). Notes rise from an 88-key piano as they were
 played. You can pause, jump around and slow it down. No keyboard needed.
 
+## Mouse and touch
+
+Click or tap the piano keys to play. Drag to slide across them; clicking lower on a key plays louder.
+It is recorded like any other playing.
+
 ## Computer keyboard
 
 For testing without a MIDI keyboard: `A` to `'` are the white keys (starting at C), the row above
@@ -32,18 +37,20 @@ has the black keys, `Z` and `X` change octave, `Space` is the sustain pedal and 
 
 ## Privacy
 
-Your playing and your recordings stay in your browser. Nothing is uploaded. The piano samples are downloaded
-(about 2.5 MB) from `tonejs.github.io` when the page opens.
+Your playing and your recordings stay in your browser. Nothing is uploaded.
+The piano samples (about 2 MB) come from this site, in [samples/](samples/).
 
 ## Credits
 
 Piano sound: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by
-Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The MP3 samples are the ones
-hosted by [Tone.js](https://tonejs.github.io/audio/salamander/); the app pitch-shifts and filters them.
+Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The MP3 samples in
+[samples/](samples/) are the ones distributed by [Tone.js](https://tonejs.github.io/audio/salamander/);
+the app pitch-shifts and filters them.
 
 ## Running it locally
 
-It is a static page with no build step: open `index.html`, or serve the folder with any web server.
+It is a static page with no build step: serve the folder with any web server. (Opening `index.html`
+directly also works, but browsers then block the samples and a simple tone is used.)
 
 ## Support
 

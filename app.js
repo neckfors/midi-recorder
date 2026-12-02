@@ -1,4 +1,4 @@
-// Input (MIDI and computer keyboard), recording, playback and files.
+// Input (MIDI, mouse, touch and computer keyboard), recording, playback and files.
 (() => {
   const $ = id => document.getElementById(id);
   const now = () => performance.now() / 1000;
@@ -333,6 +333,44 @@
     open(e.dataTransfer.files[0]);
   });
   addEventListener('beforeunload', e => { if (unsaved || recording) e.preventDefault(); });
+
+  // ---------- clicking the piano ----------
+
+  const canvas = $('canvas');
+  const pointers = new Map(); // pointer id -> midi note under it, or null
+
+  // a click lower on a key plays louder; dragging slides across the keys
+  function point(e) {
+    const key = Roll.keyAt(e.clientX, e.clientY), note = key ? key.n : null;
+    const old = pointers.get(e.pointerId);
+    if (note === old) return;
+    pointers.set(e.pointerId, note);
+    if (old != null) input([0x80, old, 0]);
+    if (key) input([0x90, note, Math.round(45 + 75 * key.depth)]);
+  }
+
+  function lift(id) {
+    const note = pointers.get(id);
+    pointers.delete(id);
+    if (note != null) input([0x80, note, 0]);
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !Roll.keyAt(e.clientX, e.clientY)) return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    point(e);
+  });
+  canvas.addEventListener('pointermove', e => {
+    canvas.style.cursor = Roll.keyAt(e.clientX, e.clientY) ? 'pointer' : '';
+    if (pointers.has(e.pointerId)) point(e);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, e => lift(e.pointerId));
+  addEventListener('blur', () => [...pointers.keys()].forEach(lift));
+  // a finger on the keys plays instead of scrolling the page
+  canvas.addEventListener('touchstart', e => {
+    if ([...e.changedTouches].some(t => Roll.keyAt(t.clientX, t.clientY))) e.preventDefault();
+  }, { passive: false });
 
   // ---------- computer keyboard ----------
 
