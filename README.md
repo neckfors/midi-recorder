@@ -1,4 +1,4 @@
-# MIDI Recorder
+# <img src="icon.svg" alt="" width="32"> MIDI Recorder
 
 Record your playing on a MIDI keyboard, save it as a `.mid` file, send it to a friend,
 and let them watch and hear how you played.
