@@ -35,5 +35,15 @@ a.btn:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
 .help a{color:inherit}
 .note{color:#fbbf24}
 .note:empty{display:none}
+.takes{border-top:1px solid #ffffff14;padding:14px 20px 16px}
+.takes h2{margin:0 0 10px;font-size:15px}
+.takes p{margin:0}
+.takes ul{list-style:none;margin:0;padding:0}
+.item{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:1px solid #ffffff14;background:#ffffff08;border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.item.on{border-color:#a78bfa;background:#a78bfa1a}
+.name{margin-right:auto;font-weight:600}
+.name small{display:block;color:#8b8da3;font-size:12px;font-weight:400}
+.item .btn{padding:8px 15px}
+.del{color:#fb7185;border-color:#fb718540}
 kbd{font:12px ui-monospace,monospace;border:1px solid #ffffff26;border-radius:5px;padding:1px 6px;color:#f1f1f8}
 .drop{position:fixed;inset:12px;z-index:5;border:2px dashed #a78bfa;border-radius:20px;background:#0e0e18e6;display:grid;place-items:center;font-size:22px;pointer-events:none}

@@ -6,7 +6,7 @@
   let recording = null;   // { start, events } while recording
   let countdown = null;   // { until, timer } before recording starts
   const COUNTDOWN = 5;
-  let song = null;        // { events, notes, duration, name }
+  let song = null;        // { events, notes, duration, name, id if kept in the browser }
   let playing = false;
   let showSong = false;   // draw the song at the playback position
   let position = 0, next = 0, lastTick = 0, speed = 1;
@@ -51,7 +51,7 @@
   // ---------- recording ----------
 
   function startRecording() {
-    if (unsaved && !confirm('Your last recording is not saved. Record over it?')) return;
+    if (unsaved && !confirm('Your last recording could not be kept in this browser and is not saved. Record over it?')) return;
     pause();
     message('');
     countdown = { until: now() + COUNTDOWN, timer: setTimeout(beginRecording, COUNTDOWN * 1000) };
@@ -101,9 +101,12 @@
     const d = new Date(), two = n => String(n).padStart(2, '0');
     const name = `recording-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.mid`;
     song = makeSong(events, name);
-    unsaved = true;
     position = 0;
-    message('Recording done. Press play to check it, then save the file.');
+    const take = Takes.add(MidiFile.write(events), name, song.duration);
+    song.id = take?.id;
+    unsaved = !take;
+    message(take ? 'Recording done. It is kept in your list below.'
+      : 'This browser could not keep the recording. Save the .mid file now.');
     update();
   }
 
@@ -151,15 +154,29 @@
 
   // ---------- files ----------
 
-  function save() {
-    const url = URL.createObjectURL(new Blob([MidiFile.write(song.events)], { type: 'audio/midi' }));
+  function download(bytes, name) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = song.name;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+    message(`Saved ${name} to your downloads folder.`);
+  }
+
+  function save() {
+    download(MidiFile.write(song.events), song.name);
     unsaved = false;
-    message(`Saved ${song.name} to your downloads folder.`);
+  }
+
+  function load(loaded) {
+    pause();
+    song = loaded;
+    unsaved = false;
+    position = 0;
+    live = [];
+    message('');
+    play();
   }
 
   async function open(file) {
@@ -168,17 +185,74 @@
     try {
       const loaded = makeSong(MidiFile.read(await file.arrayBuffer()), file.name);
       if (!loaded.notes.length) throw new Error('There are no notes in this file.');
-      pause();
-      song = loaded;
-      unsaved = false;
-      position = 0;
-      live = [];
-      message('');
-      play();
+      load(loaded);
     } catch (error) {
       message(`Could not open ${file.name}. ${error.message}`);
     }
   }
+
+  // ---------- kept recordings ----------
+
+  function listen(take) {
+    if (song?.id === take.id) return playing ? pause() : play();
+    if (unsaved && !confirm('Your last recording is not saved. Play another one anyway?')) return;
+    const loaded = makeSong(MidiFile.read(Takes.bytes(take).buffer), take.file);
+    loaded.id = take.id;
+    load(loaded);
+  }
+
+  function remove(take) {
+    if (!confirm(`Delete Recording ${take.number}? This cannot be undone.`)) return;
+    if (!Takes.remove(take.id)) return message('Could not delete the recording.');
+    if (song?.id === take.id) {
+      pause();
+      song = null;
+      showSong = false;
+      position = 0;
+    }
+    message('');
+    update();
+  }
+
+  function when(time) {
+    const d = new Date(time), yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const day = d.toDateString() === new Date().toDateString() ? 'Today'
+      : d.toDateString() === yesterday.toDateString() ? 'Yesterday'
+      : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    return `${day} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+
+  function element(tag, className, text) {
+    const e = document.createElement(tag);
+    e.className = className;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  function showTakes() {
+    const takes = Takes.list(), busy = !!(recording || countdown);
+    $('noTakes').hidden = takes.length > 0;
+    $('takeList').replaceChildren(...takes.map(take => {
+      const current = song?.id === take.id, on = current && playing;
+      const item = element('li', current ? 'item on' : 'item');
+      const title = element('span', 'name', `Recording ${take.number}`);
+      title.append(element('small', '', `${when(take.created)} · ${clockText(take.duration)}`));
+      const button = (text, className, action, disabled) => {
+        const b = element('button', className, text);
+        b.setAttribute('aria-label', `${text.slice(2) || text} recording ${take.number}`);
+        b.disabled = disabled;
+        b.onclick = action;
+        return b;
+      };
+      item.append(title,
+        button(on ? '❚❚ Pause' : '▶ Listen', on ? 'btn main' : 'btn', () => listen(take), busy),
+        button('↓ Download', 'btn', () => download(Takes.bytes(take), take.file), false),
+        button('✕ Delete', 'btn del', () => remove(take), busy));
+      return item;
+    }));
+  }
+  addEventListener('storage', () => showTakes()); // changed in another tab
 
   // ---------- screen ----------
 
@@ -200,6 +274,7 @@
     $('timeBox').classList.toggle('recording', !!recording);
     $('timeBox').classList.toggle('counting', !!countdown);
     $('mode').textContent = countdown ? 'GET READY' : recording ? '● RECORDING' : playing ? 'PLAYING' : song ? 'PAUSED' : 'READY';
+    showTakes();
   }
 
   function frame() {

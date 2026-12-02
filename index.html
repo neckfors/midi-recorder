@@ -34,6 +34,12 @@
     <button class="btn" id="speedBtn" title="Playback speed">1×</button>
     <button class="btn main" id="saveBtn" disabled>Save .mid file</button>
   </footer>
+
+  <section class="takes" aria-labelledby="takesTitle">
+    <h2 id="takesTitle">Your recordings <span class="mut">· kept in this browser</span></h2>
+    <p class="mut" id="noTakes">Nothing yet. Every take you record is saved here automatically.</p>
+    <ul id="takeList"></ul>
+  </section>
 </div>
 
 <p class="note" id="message" role="status"></p>
@@ -50,6 +56,7 @@ by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target
 <script src="midi-file.js"></script>
 <script src="synth.js"></script>
 <script src="roll.js"></script>
+<script src="recordings.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

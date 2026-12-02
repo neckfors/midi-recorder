@@ -13,6 +13,12 @@ and let them watch and hear how you played.
    (pressing it during the countdown cancels).
 4. Press **Save .mid file** and send the file from your downloads folder.
 
+## Your recordings
+
+Every take is kept in the browser automatically and listed below the piano, where you can
+**Listen** to it again, **Download** it as a `.mid` file or **Delete** it. The list belongs to that
+browser on that computer, and clearing the site data removes it, so download anything you want to keep.
+
 ## Watch a recording
 
 Press **Open file** (or drop the file on the page). Notes rise from an 88-key piano as they were
@@ -26,7 +32,7 @@ has the black keys, `Z` and `X` change octave, `Space` is the sustain pedal and 
 
 ## Privacy
 
-Your playing stays in your browser. Nothing is uploaded. The piano samples are downloaded
+Your playing and your recordings stay in your browser. Nothing is uploaded. The piano samples are downloaded
 (about 2.5 MB) from `tonejs.github.io` when the page opens.
 
 ## Credits
