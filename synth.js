@@ -1,19 +1,73 @@
-// A small piano-like synth with sustain pedal support.
+// Sampled grand piano with sustain pedal support. A simple synth tone is used until
+// the samples have loaded, or if they cannot be fetched.
 // "source" keeps live playing and file playback apart.
 (() => {
   let ctx = null, out = null, enabled = true;
   const voices = new Map(); // "source:channel:note" -> voice
   const pedals = new Set(); // "source:channel"
 
+  // Salamander Grand Piano by Alexander Holm (CC BY 3.0), one sample every third semitone from A0 to C8
+  const SAMPLES = 'https://tonejs.github.io/audio/salamander/';
+  const samples = new Map(); // midi note -> AudioBuffer
+  const sampleName = n => ['C', 'Cs', 'D', 'Ds', 'E', 'F', 'Fs', 'G', 'Gs', 'A', 'As', 'B'][n % 12] + (Math.floor(n / 12) - 1);
+
+  function init() {
+    if (ctx) return;
+    ctx = new AudioContext();
+    const limiter = ctx.createDynamicsCompressor();
+    out = ctx.createGain();
+    out.gain.value = 0.6;
+    out.connect(limiter).connect(ctx.destination);
+  }
+
   function wake() {
-    if (!ctx) {
-      ctx = new AudioContext();
-      const limiter = ctx.createDynamicsCompressor();
-      out = ctx.createGain();
-      out.gain.value = 0.35;
-      out.connect(limiter).connect(ctx.destination);
-    }
+    init();
     if (ctx.state === 'suspended') ctx.resume();
+  }
+
+  // resolves to true when every sample is ready
+  async function load() {
+    init();
+    const notes = Array.from({ length: 30 }, (_, i) => 21 + i * 3);
+    const results = await Promise.allSettled(notes.map(async n => {
+      const response = await fetch(`${SAMPLES}${sampleName(n)}.mp3`);
+      if (!response.ok) throw new Error(response.status);
+      samples.set(n, await ctx.decodeAudioData(await response.arrayBuffer()));
+    }));
+    return results.every(r => r.status === 'fulfilled');
+  }
+
+  // returns the sound sources, already started and connected to gain
+  function piano(buffer, root, note, level, gain) {
+    const now = ctx.currentTime, source = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+    source.buffer = buffer;
+    source.playbackRate.value = 2 ** ((note - root) / 12);
+    filter.type = 'lowpass'; // soft notes sound darker
+    filter.frequency.value = 900 + level * 15000;
+    gain.gain.setValueAtTime(level * 1.6, now);
+    source.connect(filter).connect(gain);
+    source.start(now);
+    return [source];
+  }
+
+  function tone(note, level, gain) {
+    const now = ctx.currentTime, freq = 440 * 2 ** ((note - 69) / 12), filter = ctx.createBiquadFilter();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(level * 0.6, now + 0.006);
+    gain.gain.setTargetAtTime(0, now + 0.006, note > 72 ? 0.7 : 1.4);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(12000, freq * (3 + level * 8)), now);
+    filter.frequency.setTargetAtTime(freq * 2, now, 0.4);
+    filter.connect(gain);
+    return [['triangle', 1, 1], ['sine', 2, 0.35], ['sine', 3, 0.12]].map(([type, ratio, amount]) => {
+      const o = ctx.createOscillator(), a = ctx.createGain();
+      o.type = type;
+      o.frequency.value = freq * ratio;
+      a.gain.value = amount;
+      o.connect(a).connect(filter);
+      o.start(now);
+      return o;
+    });
   }
 
   function release(key, fast) {
@@ -23,33 +77,20 @@
     const now = ctx.currentTime;
     v.gain.gain.cancelScheduledValues(now);
     v.gain.gain.setTargetAtTime(0, now, fast ? 0.015 : 0.09);
-    v.oscillators.forEach(o => o.stop(now + (fast ? 0.1 : 0.7)));
+    v.sources.forEach(o => o.stop(now + (fast ? 0.1 : 0.7)));
   }
 
   function noteOn(source, channel, note, velocity) {
     if (!enabled || !ctx || ctx.state !== 'running' || channel === 9) return; // 9 = drums
     const key = `${source}:${channel}:${note}`;
     release(key, true);
-    const now = ctx.currentTime, freq = 440 * 2 ** ((note - 69) / 12);
     const level = (velocity / 127) ** 1.6;
-    const gain = ctx.createGain(), filter = ctx.createBiquadFilter();
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(level, now + 0.006);
-    gain.gain.setTargetAtTime(0, now + 0.006, note > 72 ? 0.7 : 1.4);
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(Math.min(12000, freq * (3 + level * 8)), now);
-    filter.frequency.setTargetAtTime(freq * 2, now, 0.4);
-    const oscillators = [['triangle', 1, 1], ['sine', 2, 0.35], ['sine', 3, 0.12]].map(([type, ratio, amount]) => {
-      const o = ctx.createOscillator(), a = ctx.createGain();
-      o.type = type;
-      o.frequency.value = freq * ratio;
-      a.gain.value = amount;
-      o.connect(a).connect(filter);
-      o.start(now);
-      return o;
-    });
-    filter.connect(gain).connect(out);
-    voices.set(key, { gain, oscillators, held: true });
+    const gain = ctx.createGain();
+    const root = 21 + Math.round((Math.min(108, Math.max(21, note)) - 21) / 3) * 3;
+    const buffer = samples.get(root);
+    const sources = buffer ? piano(buffer, root, note, level, gain) : tone(note, level, gain);
+    gain.connect(out);
+    voices.set(key, { gain, sources, held: true });
   }
 
   function handle(source, data) {
@@ -75,6 +116,7 @@
 
   globalThis.Synth = {
     wake,
+    load,
     handle,
     silence,
     setEnabled(on) { enabled = on; if (!on && ctx) silence(); },

@@ -26,8 +26,20 @@ has the black keys, `Z` and `X` change octave, `Space` is the sustain pedal and 
 
 ## Privacy
 
-Everything stays in your browser. Nothing is uploaded.
+Your playing stays in your browser. Nothing is uploaded. The piano samples are downloaded
+(about 2.5 MB) from `tonejs.github.io` when the page opens.
+
+## Credits
+
+Piano sound: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by
+Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The MP3 samples are the ones
+hosted by [Tone.js](https://tonejs.github.io/audio/salamander/); the app pitch-shifts and filters them.
 
 ## Running it locally
 
 It is a static page with no build step: open `index.html`, or serve the folder with any web server.
+
+## Support
+
+If you like the app, you can support the author on
+[PayPal](https://paypal.me/neckfors). Thank you!

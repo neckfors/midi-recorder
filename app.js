@@ -327,4 +327,7 @@
   update();
   requestAnimationFrame(frame);
   connect();
+  Synth.load().then(ok => {
+    if (!ok) message('Could not load the piano sound, so a simple tone is used. Check the connection and reload.');
+  });
 })();

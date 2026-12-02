@@ -16,6 +16,7 @@
     <span class="pill file" id="fileName" hidden></span>
     <button class="btn sp" id="soundBtn" aria-pressed="true">Sound on</button>
     <button class="btn" id="openBtn">Open file</button>
+    <a class="btn" href="https://paypal.me/neckfors" target="_blank" rel="noopener">♥ Support the author</a>
     <input type="file" id="fileInput" accept=".mid,.midi,audio/midi" hidden>
   </header>
 
@@ -41,6 +42,9 @@
   the row above has the black keys, <kbd>Z</kbd>/<kbd>X</kbd> change octave (now <span id="octave">C4</span>),
   <kbd>Space</kbd> is the sustain pedal.
 </p>
+<p class="help">Piano sound: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>
+by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>
+(MP3 samples from <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener">Tone.js</a>, pitch-shifted and filtered).</p>
 <div class="drop" id="drop" hidden>Drop the .mid file to open it</div>
 
 <script src="midi-file.js"></script>
