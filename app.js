@@ -50,10 +50,18 @@
 
   // ---------- recording ----------
 
+  // empties the screen of notes already played or played back
+  function clearNotes() {
+    live = [];
+    liveOpen.clear();
+    showSong = false;
+  }
+
   function startRecording() {
     if (unsaved && !confirm('Your last recording could not be kept in this browser and is not saved. Record over it?')) return;
     pause();
     message('');
+    clearNotes();
     countdown = { until: now() + COUNTDOWN, timer: setTimeout(beginRecording, COUNTDOWN * 1000) };
     update();
   }
@@ -67,7 +75,7 @@
   function beginRecording() {
     countdown = null;
     song = null;
-    showSong = false;
+    clearNotes(); // also anything tried out during the countdown
     unsaved = false;
     position = 0;
     recording = { start: now(), events: [] };
