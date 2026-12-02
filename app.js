@@ -4,6 +4,8 @@
   const now = () => performance.now() / 1000;
 
   let recording = null;   // { start, events } while recording
+  let countdown = null;   // { until, timer } before recording starts
+  const COUNTDOWN = 5;
   let song = null;        // { events, notes, duration, name }
   let playing = false;
   let showSong = false;   // draw the song at the playback position
@@ -51,12 +53,24 @@
   function startRecording() {
     if (unsaved && !confirm('Your last recording is not saved. Record over it?')) return;
     pause();
+    message('');
+    countdown = { until: now() + COUNTDOWN, timer: setTimeout(beginRecording, COUNTDOWN * 1000) };
+    update();
+  }
+
+  function cancelCountdown() {
+    clearTimeout(countdown.timer);
+    countdown = null;
+    update();
+  }
+
+  function beginRecording() {
+    countdown = null;
     song = null;
     showSong = false;
     unsaved = false;
     position = 0;
     recording = { start: now(), events: [] };
-    message('');
     update();
   }
 
@@ -108,7 +122,7 @@
   }
 
   function play() {
-    if (!song || recording) return;
+    if (!song || recording || countdown) return;
     seekTo(position >= song.duration ? 0 : position);
     playing = true;
     lastTick = now();
@@ -149,7 +163,7 @@
   }
 
   async function open(file) {
-    if (!file || recording) return;
+    if (!file || recording || countdown) return;
     if (unsaved && !confirm('Your last recording is not saved. Open another file anyway?')) return;
     try {
       const loaded = makeSong(MidiFile.read(await file.arrayBuffer()), file.name);
@@ -172,26 +186,27 @@
   const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   function update() {
-    $('recBtn').classList.toggle('on', !!recording);
-    $('recBtn').title = recording ? 'Stop recording' : 'Record';
+    $('recBtn').classList.toggle('on', !!(recording || countdown));
+    $('recBtn').title = countdown ? 'Cancel countdown' : recording ? 'Stop recording' : 'Record';
     $('recBtn').setAttribute('aria-label', $('recBtn').title);
-    $('playBtn').disabled = $('seek').disabled = !song;
-    $('saveBtn').disabled = !song;
-    $('openBtn').disabled = !!recording;
+    $('playBtn').disabled = $('seek').disabled = !song || !!countdown;
+    $('saveBtn').disabled = !song || !!countdown;
+    $('openBtn').disabled = !!(recording || countdown);
     $('playBtn').textContent = playing ? '❚❚' : '▶';
     $('playBtn').title = playing ? 'Pause' : 'Play';
     $('playBtn').setAttribute('aria-label', $('playBtn').title);
     $('fileName').hidden = !song;
     $('fileName').textContent = song ? song.name : '';
     $('timeBox').classList.toggle('recording', !!recording);
-    $('mode').textContent = recording ? '● RECORDING' : playing ? 'PLAYING' : song ? 'PAUSED' : 'READY';
+    $('timeBox').classList.toggle('counting', !!countdown);
+    $('mode').textContent = countdown ? 'GET READY' : recording ? '● RECORDING' : playing ? 'PLAYING' : song ? 'PAUSED' : 'READY';
   }
 
   function frame() {
     const t = now();
     const shown = Math.min(position, song ? song.duration : 0);
     const elapsed = recording ? t - recording.start : shown;
-    $('clock').textContent = clockText(elapsed).padStart(5, '0');
+    $('clock').textContent = countdown ? Math.max(1, Math.ceil(countdown.until - t)) : clockText(elapsed).padStart(5, '0');
     $('pos').textContent = clockText(shown);
     $('dur').textContent = clockText(song ? song.duration : 0);
     if (!seeking) $('seek').value = song && song.duration ? Math.round(shown / song.duration * 1000) : 0;
@@ -207,7 +222,7 @@
   // ---------- controls ----------
 
   let seeking = false;
-  $('recBtn').onclick = () => recording ? stopRecording() : startRecording();
+  $('recBtn').onclick = () => countdown ? cancelCountdown() : recording ? stopRecording() : startRecording();
   $('playBtn').onclick = () => playing ? pause() : play();
   $('saveBtn').onclick = save;
   $('openBtn').onclick = () => $('fileInput').click();

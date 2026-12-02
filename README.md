@@ -9,7 +9,8 @@ and let them watch and hear how you played.
 
 1. Open the app in Chrome, Edge or Firefox on a computer (Safari and iPhone/iPad cannot read MIDI keyboards).
 2. Connect the MIDI keyboard with USB and click **Allow** when the browser asks about MIDI.
-3. Press the red button, play, and press it again to stop.
+3. Press the red button, wait for the 5 second countdown, play, and press it again to stop
+   (pressing it during the countdown cancels).
 4. Press **Save .mid file** and send the file from your downloads folder.
 
 ## Watch a recording
