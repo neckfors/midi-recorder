@@ -31,7 +31,10 @@
     <span class="mut" id="pos">0:00</span>
     <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position" disabled>
     <span class="mut" id="dur">0:00</span>
-    <button class="btn" id="speedBtn" title="Playback speed">1×</button>
+    <div class="speed">
+      <button class="btn" id="speedBtn" title="Playback speed" aria-expanded="false">1×</button>
+      <div class="menu" id="speedMenu" hidden></div>
+    </div>
     <button class="btn main" id="saveBtn" disabled>Save .mid file</button>
   </footer>
 

@@ -315,11 +315,25 @@
   $('fileInput').onchange = e => { open(e.target.files[0]); e.target.value = ''; };
   $('seek').oninput = e => { seeking = true; seekTo(e.target.value / 1000 * song.duration); lastTick = now(); };
   $('seek').onchange = () => { seeking = false; };
-  $('speedBtn').onclick = () => {
-    const speeds = [1, 0.75, 0.5, 0.25, 1.5];
-    speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
-    $('speedBtn').textContent = `${speed}×`;
+  const showSpeeds = on => {
+    $('speedMenu').hidden = !on;
+    $('speedBtn').setAttribute('aria-expanded', on);
   };
+  $('speedMenu').append(...[1.5, 1, 0.75, 0.5, 0.25].map(value => {
+    const b = document.createElement('button');
+    b.textContent = `${value}×`;
+    b.setAttribute('aria-pressed', value === speed);
+    b.onclick = () => {
+      speed = value;
+      $('speedBtn').textContent = b.textContent;
+      for (const other of $('speedMenu').children) other.setAttribute('aria-pressed', other === b);
+      showSpeeds(false);
+    };
+    return b;
+  }));
+  $('speedBtn').onclick = () => showSpeeds($('speedMenu').hidden);
+  addEventListener('pointerdown', e => { if (!e.target.closest('.speed')) showSpeeds(false); }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape') showSpeeds(false); });
   $('soundBtn').onclick = () => {
     const on = $('soundBtn').getAttribute('aria-pressed') !== 'true';
     $('soundBtn').setAttribute('aria-pressed', on);

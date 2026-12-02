@@ -23,7 +23,8 @@ browser on that computer, and clearing the site data removes it, so download any
 ## Watch a recording
 
 Press **Open file** (or drop the file on the page). Notes rise from an 88-key piano as they were
-played. You can pause, jump around and slow it down. No keyboard needed.
+played. You can pause, jump around and pick a playback speed
+(0.25× to 1.5×). No keyboard needed.
 
 ## Mouse and touch
 
