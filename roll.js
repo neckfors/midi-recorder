@@ -54,8 +54,31 @@
     return null;
   }
 
+  // where a note lies on the screen at the time now
+  function rect(note, now) {
+    const { white, top } = keyboard(), [x, w] = place(keys[note.n], white);
+    const y = top - (now - note.s) * SPEED;
+    return [x + 1, y, Math.max(2, w - 2), Math.max(4, (note.e - note.s) * SPEED)];
+  }
+
+  // the note under a point on the screen, or null
+  function noteAt(clientX, clientY, notes, now) {
+    const box = canvas.getBoundingClientRect(), x = clientX - box.left, y = clientY - box.top;
+    if (y >= keyboard().top) return null;
+    const hit = note => {
+      if (!keys[note.n] || note.s > now) return false;
+      const [left, up, w, h] = rect(note, now);
+      return x >= left - 2 && x <= left + w + 2 && y >= up - 3 && y <= up + h + 3;
+    };
+    return [...notes].reverse().find(n => hit(n) && keys[n.n].black) || notes.find(hit) || null;
+  }
+
+  // seconds of playing that fit above the keyboard
+  const span = () => (canvas.clientHeight - Math.min(130, Math.max(60, canvas.clientWidth / whites * 5.5))) / SPEED;
+
   // layers: [{ notes, now }], each with its own clock
-  function draw(layers) {
+  // edit (in the editor): { now, beats: [{ t, bar }], old: [notes], selected: id }
+  function draw(layers, edit) {
     const { white, keyHeight, top } = keyboard();
 
     g.clearRect(0, 0, width, height);
@@ -67,6 +90,10 @@
     g.beginPath();
     g.rect(0, 0, width, top);
     g.clip();
+    for (const { t, bar } of edit?.beats || []) {
+      g.fillStyle = bar ? '#ffffff47' : '#ffffff17';
+      g.fillRect(0, top - (edit.now - t) * SPEED, width, 1);
+    }
     for (const { notes, now } of layers) {
       for (const note of notes) {
         const k = keys[note.n];
@@ -85,8 +112,19 @@
         g.globalAlpha = 0.45 + 0.55 * note.v / 127;
         g.shadowColor = dark;
         g.shadowBlur = held ? 22 : 10;
-        box(x + 1, bottom - h, Math.max(2, w - 2), h, Math.min(4, w / 3), fill);
+        const picked = edit && note.id !== undefined && note.id === edit.selected;
+        if (picked) g.globalAlpha = 1;
+        box(x + 1, bottom - h, Math.max(2, w - 2), h, Math.min(4, w / 3), picked ? '#fbbf24' : fill);
       }
+    }
+    g.globalAlpha = 1;
+    g.shadowBlur = 0;
+    g.strokeStyle = '#ffffff66';
+    for (const note of edit?.old || []) {
+      if (!keys[note.n] || note.s > edit.now) continue;
+      g.beginPath();
+      g.roundRect(...rect(note, edit.now), 3);
+      g.stroke();
     }
     g.restore();
 
@@ -122,5 +160,5 @@
     }
   }
 
-  globalThis.Roll = { draw, keyAt, SPEED };
+  globalThis.Roll = { draw, keyAt, noteAt, span, SPEED };
 })();

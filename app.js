@@ -13,6 +13,7 @@
   let unsaved = false;
   let live = [];          // notes played live, on the performance clock
   let editing = null;     // { id, value, focus } while a recording is being renamed
+  let peeking = false;    // the editor moved ahead to show notes; Play still starts from the beginning
   const NAME_KEY = 'midi-recorder.name';
 
   // ---------- notes ----------
@@ -124,6 +125,7 @@
   // ---------- playback ----------
 
   function seekTo(t) {
+    peeking = false;
     Synth.silence('play');
     position = Math.min(Math.max(0, t), song.duration);
     next = 0;
@@ -137,7 +139,7 @@
 
   function play() {
     if (!song || recording || countdown) return;
-    seekTo(position >= song.duration ? 0 : position);
+    seekTo(peeking || position >= song.duration ? 0 : position);
     playing = true;
     lastTick = now();
     update();
@@ -236,9 +238,34 @@
   function edit(take) {
     pause();
     message('');
-    const opened = Editor.open(take, saved => {
-      if (saved) message(`Saved as ${saved}.`);
-      update();
+    live = [];
+    let fresh = true;
+    const opened = Editor.open(take, {
+      show(edited) {
+        pause();
+        song = edited;
+        showSong = true;
+        // start a screenful in, so there are notes to see and click
+        if (fresh) {
+          position = Math.min(song.duration, Roll.span() * 0.9);
+          peeking = true;
+          fresh = false;
+        }
+        position = Math.min(position, song.duration);
+        update();
+      },
+      stop: pause,
+      close(saved) {
+        // load the new recording, or go back to the one that was edited
+        const next = saved ? Takes.list()[0] : take;
+        song = makeSong(MidiFile.read(Takes.bytes(next).buffer), Takes.title(next));
+        song.id = next.id;
+        position = 0;
+        peeking = false;
+        unsaved = false;
+        message(saved ? `Saved as ${saved}.` : '');
+        update();
+      },
     });
     if (!opened) message('There are no notes to edit in this recording.');
   }
@@ -333,7 +360,7 @@
   }
 
   function showTakes() {
-    const takes = Takes.list(), busy = !!(recording || countdown);
+    const takes = Takes.list(), busy = !!(recording || countdown || Editor.active);
     const typing = document.activeElement?.id === 'renameInput';
     const listenButton = (current, name, action) => {
       const on = current && playing;
@@ -381,7 +408,8 @@
     $('recBtn').title = countdown ? 'Cancel countdown' : recording ? 'Stop recording' : 'Record';
     $('recBtn').setAttribute('aria-label', $('recBtn').title);
     $('playBtn').disabled = $('seek').disabled = !song || !!countdown;
-    $('openBtn').disabled = !!(recording || countdown);
+    $('openBtn').disabled = !!(recording || countdown || Editor.active);
+    $('recBtn').disabled = Editor.active;
     $('playBtn').textContent = playing ? '❚❚' : '▶';
     $('playBtn').title = playing ? 'Pause' : 'Play';
     $('playBtn').setAttribute('aria-label', $('playBtn').title);
@@ -392,7 +420,7 @@
     app.classList.toggle('counting', !!countdown);
     $('timeBox').classList.toggle('recording', !!recording);
     $('timeBox').classList.toggle('counting', !!countdown);
-    $('mode').textContent = countdown ? 'GET READY' : recording ? '● RECORDING' : playing ? 'PLAYING' : song ? 'PAUSED' : 'READY';
+    $('mode').textContent = countdown ? 'GET READY' : recording ? '● RECORDING' : playing ? 'PLAYING' : Editor.active ? 'EDITING' : song ? 'PAUSED' : 'READY';
     showTakes();
   }
 
@@ -409,7 +437,7 @@
     live = live.filter(n => n.e === null || (t - n.e) * Roll.SPEED < 3000);
     const layers = [{ notes: live, now: t }];
     if (song && showSong) layers.unshift({ notes: song.notes, now: position });
-    if (!Editor.active) Roll.draw(layers);
+    Roll.draw(layers, Editor.active ? Editor.overlay(position) : null);
     requestAnimationFrame(frame);
   }
 
@@ -494,6 +522,7 @@
   }
 
   canvas.addEventListener('pointerdown', e => {
+    if (e.button === 0 && Editor.active && !Roll.keyAt(e.clientX, e.clientY)) Editor.pick(e.clientX, e.clientY, position);
     if (e.button !== 0 || !Roll.keyAt(e.clientX, e.clientY)) return;
     e.preventDefault();
     document.activeElement?.blur(); // so the computer keyboard plays again
@@ -506,6 +535,12 @@
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, e => lift(e.pointerId));
   addEventListener('blur', () => [...pointers.keys()].forEach(lift));
+  // in the editor the wheel moves through the recording
+  canvas.addEventListener('wheel', e => {
+    if (!Editor.active) return;
+    e.preventDefault();
+    seekTo(position + e.deltaY / Roll.SPEED);
+  }, { passive: false });
   // a finger on the keys plays instead of scrolling the page
   canvas.addEventListener('touchstart', e => {
     if ([...e.changedTouches].some(t => Roll.keyAt(t.clientX, t.clientY))) e.preventDefault();

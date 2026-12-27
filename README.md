@@ -27,8 +27,10 @@ Type a name under **Name new recordings** to get `gardens #1`, `gardens #2` and 
 
 ## Edit a recording
 
-Press **✂ Edit** on a recording. The notes run downwards above a keyboard. Saving makes a new
-recording (the next number for that name), so the original is never changed.
+Press **✂ Edit** on a recording. The editing tools appear below the player, and the notes are shown on
+the same piano view: scroll over it (or drag the position bar) to move through the recording, and
+click a note to select it. Saving makes a new recording (the next number for that name), so the
+original is never changed.
 
 - **Timing:** snap notes to the beat (quantize), with adjustable strength. The tempo is guessed from
   your playing; correct it, tap it or move the first beat if the lines do not match. Playing to a

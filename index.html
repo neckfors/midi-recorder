@@ -40,26 +40,10 @@
       <span class="mut" id="nextName"></span></label>
   </footer>
 
-  <section class="takes" aria-labelledby="takesTitle">
-    <h2 id="takesTitle">Your recordings <span class="mut">· kept in this browser</span></h2>
-    <p class="mut" id="noTakes">Nothing yet. Every take you record is kept here automatically.</p>
-    <ul id="takeList"></ul>
-  </section>
-</div>
-
-<section class="app editor" id="editor" aria-label="Editor" hidden>
-  <header>
-    <span class="logo" id="editTitle"></span>
-    <button class="btn sp" id="undoBtn" title="Ctrl+Z">↶ Undo</button>
-    <button class="btn" id="editClose">✕ Close</button>
-  </header>
-  <div class="body">
-    <div class="roll" id="editRoll"><div id="editNotes"></div></div>
-    <div class="keys" id="editKeys"></div>
-    <div class="tool"><button class="btn main" id="editPlay">▶ Play</button><button class="btn" id="editOriginal">Hear original</button>
-      <span class="mut">Faint outlines show where notes were before.</span></div>
-    <div class="tool"><span class="chips" id="editTabs"><button class="btn" data-value="timing">Timing</button><button class="btn" data-value="notes">Notes</button><button class="btn" data-value="loudness">Loudness</button><button class="btn" data-value="trim">Trim</button></span></div>
-
+  <section class="editbar" id="editor" aria-label="Editor" hidden>
+    <div class="tool"><span class="logo" id="editTitle"></span><span class="chips" id="editTabs"><button class="btn" data-value="timing">Timing</button><button class="btn" data-value="notes">Notes</button><button class="btn" data-value="loudness">Loudness</button><button class="btn" data-value="trim">Trim</button></span>
+      <button class="btn sp" id="undoBtn" title="Ctrl+Z">↶ Undo</button><button class="btn" id="editOriginal" aria-pressed="false">Hear original</button>
+      <button class="btn" id="editClose">✕ Close</button><button class="btn main" id="saveCopy">Save</button></div>
     <div data-panel="timing">
       <div class="tool"><b>Tempo</b><input type="number" class="field short" id="bpm" min="30" max="300" aria-label="Tempo in BPM"><span class="mut">BPM</span>
         <button class="btn" id="guessBtn">Guess</button><button class="btn" id="tapBtn">Tap</button>
@@ -87,9 +71,15 @@
       <div class="tool"><b>Tempo change</b><span class="chips" id="speedChips"><button class="btn" data-value="50">50%</button><button class="btn" data-value="75">75%</button><button class="btn" data-value="100">100%</button><button class="btn" data-value="125">125%</button><button class="btn" data-value="150">150%</button></span></div>
     </div>
 
-    <div class="tool end"><span class="mut">The original is never changed.</span><button class="btn main sp" id="saveCopy">Save</button></div>
-  </div>
-</section>
+    <p class="mut">Scroll over the notes to move through the recording. Faint outlines show where notes were before; the original is never changed.</p>
+  </section>
+
+  <section class="takes" aria-labelledby="takesTitle">
+    <h2 id="takesTitle">Your recordings <span class="mut">· kept in this browser</span></h2>
+    <p class="mut" id="noTakes">Nothing yet. Every take you record is kept here automatically.</p>
+    <ul id="takeList"></ul>
+  </section>
+</div>
 
 <p class="note" id="message" role="status"></p>
 <p class="help">

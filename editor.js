@@ -1,14 +1,9 @@
-// The editor screen: notes run downwards above a keyboard. Saving always makes a new recording.
+// The editing tools. The notes are shown and played by the player itself; saving always makes a new recording.
 (() => {
   const $ = id => document.getElementById(id);
-  const PX = 80; // pixels per second
-  const isBlack = n => [1, 3, 6, 8, 10].includes(n % 12);
-
-  let take = null, original = null, result = null, state = null, done = null;
+  // host: { show(song), stop(), position(), close(savedName) }
+  let take = null, original = null, result = null, state = null, host = null, comparing = false;
   let history = [], dragging = false, selected = null, tab = 'timing';
-  let playing = null; // { events, duration, position, next, last, original }
-  let position = 0;   // where Play starts, on the result's clock
-  let layout = null;  // { place(n) -> [left %, width %], keys: Map(n -> element) }
 
   const changed = () => history.length > 0;
 
@@ -19,7 +14,6 @@
   }
 
   function change(mutate) {
-    stop();
     remember();
     mutate();
     refresh();
@@ -28,7 +22,6 @@
   // a slider or text box counts as one step of undo however long it is dragged
   function live(input, mutate) {
     input.addEventListener('input', () => {
-      stop();
       if (!dragging) remember();
       dragging = true;
       mutate(+input.value);
@@ -39,7 +32,6 @@
 
   function undo() {
     if (!changed()) return;
-    stop();
     state = JSON.parse(history.pop());
     refresh();
   }
@@ -50,70 +42,7 @@
   };
   const nudge = () => state.grid ? Edit.step(state) : 0.05;
 
-  // ---------- drawing ----------
-
-  // whole octaves around the notes, at least three of them
-  function makeKeyboard() {
-    const pitches = original.notes.map(n => n.n);
-    let low = Math.floor((Math.min(...pitches) - 2) / 12) * 12;
-    let high = Math.ceil((Math.max(...pitches) + 3) / 12) * 12; // first key outside
-    while (high - low < 36) { low -= 12; if (high - low < 36) high += 12; }
-    let whites = 0;
-    const at = new Map();
-    for (let n = low; n < high; n++) at.set(n, isBlack(n) ? whites : whites++);
-    const place = n => {
-      const i = at.get(Math.min(high - 1, Math.max(low, n))), white = 100 / whites;
-      return isBlack(n) ? [i * white - white * 0.31, white * 0.62] : [i * white, white];
-    };
-    const keys = new Map();
-    $('editKeys').replaceChildren(...[...at.keys()].map(n => {
-      const key = document.createElement(isBlack(n) ? 's' : 'i');
-      const [left, width] = place(n);
-      key.style.left = `${left}%`;
-      key.style.width = `${width}%`;
-      keys.set(n, key);
-      return key;
-    }));
-    layout = { place, keys };
-  }
-
-  function block(className, n, start, end) {
-    const e = document.createElement('i'), [left, width] = layout.place(n);
-    e.className = className;
-    e.style.cssText = `left:calc(${left}% + 1px);width:calc(${width}% - 2px);top:${start * PX}px;height:${Math.max(3, (end - start) * PX - 1)}px`;
-    return e;
-  }
-
-  function drawRoll() {
-    const items = [];
-    if (tab === 'timing') {
-      const beat = 60 / state.bpm, speed = state.speed / 100;
-      const first = Math.ceil((state.start - state.offset) / beat);
-      for (let i = first; (state.offset + i * beat - state.start) / speed <= result.duration; i++) {
-        const line = document.createElement('b');
-        if (i % 4 === 0) line.className = 'bar';
-        line.style.top = `${(state.offset + i * beat - state.start) / speed * PX}px`;
-        items.push(line);
-      }
-    }
-    const before = new Map(original.notes.map(n => [n.id, n]));
-    for (const note of result.notes) {
-      const old = before.get(note.id);
-      const s = result.shown(old.s), e = result.shown(old.e);
-      if (old.n !== note.n || Math.abs(s - note.s) > 0.01 || Math.abs(e - note.e) > 0.01) items.push(block('old', old.n, s, e));
-    }
-    for (const note of result.notes) {
-      const e = block(note.id === selected ? 'n sel' : 'n', note.n, note.s, note.e);
-      e.dataset.id = note.id;
-      e.style.opacity = 0.35 + 0.65 * note.v / 127;
-      items.push(e);
-    }
-    const head = document.createElement('u');
-    head.id = 'editHead';
-    items.push(head);
-    $('editNotes').style.height = `${result.duration * PX + 40}px`;
-    $('editNotes').replaceChildren(...items);
-  }
+  // ---------- showing ----------
 
   const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const pressed = (group, value) => {
@@ -126,7 +55,7 @@
 
   function refresh() {
     result = Edit.apply(original, state);
-    position = Math.min(position, result.duration);
+    comparing = false;
     const note = result.notes.find(n => n.id === selected);
     if (!note) selected = null;
 
@@ -157,91 +86,80 @@
     $('undoBtn').disabled = !changed();
     $('saveCopy').disabled = !changed() || !result.notes.length;
     $('saveCopy').textContent = `Save as ${Takes.nextTitle(Takes.title(take))}`;
-    drawRoll();
-    showPlayback();
+    show();
   }
 
-  // ---------- playback ----------
-
-  function play(useOriginal) {
-    const same = playing && playing.original === useOriginal;
-    stop();
-    if (same) return showPlayback();
-    const source = useOriginal ? { events: take.events, duration: original.duration } : result;
-    let at = useOriginal ? 0 : position;
-    if (at >= source.duration) at = 0;
-    const next = source.events.findIndex(e => e.t >= at);
-    playing = { ...source, position: at, next: next < 0 ? source.events.length : next, last: performance.now(), original: useOriginal };
-    showPlayback();
-    requestAnimationFrame(tick);
+  // hands the player either the edited notes or, to compare, the original ones
+  function show() {
+    const source = comparing ? { events: take.events, notes: original.notes, duration: original.duration } : result;
+    $('editOriginal').classList.toggle('main', comparing);
+    $('editOriginal').setAttribute('aria-pressed', comparing);
+    const { events, notes, duration } = source;
+    host.show({ events, notes, duration, name: Takes.title(take), id: take.id });
   }
 
-  function stop() {
-    if (!playing) return;
-    if (!playing.original) position = playing.position < playing.duration ? playing.position : 0;
-    playing = null;
-    Synth.silence('play');
-    showPlayback();
-  }
-
-  function tick(time) {
-    if (!playing) return;
-    const p = playing;
-    p.position += Math.max(0, time - p.last) / 1000;
-    p.last = Math.max(p.last, time);
-    while (p.next < p.events.length && p.events[p.next].t <= p.position) Synth.handle('play', p.events[p.next++].data);
-    if (p.position >= p.duration + 0.5) return stop();
-    showPlayback();
-    requestAnimationFrame(tick);
-  }
-
-  function showPlayback() {
-    if (!result) return;
-    $('editPlay').textContent = playing && !playing.original ? '❚❚ Pause' : '▶ Play';
-    $('editOriginal').textContent = playing?.original ? '❚❚ Stop original' : 'Hear original';
-    const head = $('editHead'), mine = playing && !playing.original;
-    const at = mine ? playing.position : position;
-    head.style.top = `${at * PX}px`;
-    head.hidden = !!playing?.original;
-    for (const [n, key] of layout.keys) {
-      key.classList.toggle('on', !!mine && result.notes.some(note => note.n === n && note.s <= at && note.e > at));
+  // what the piano view draws on top of the notes
+  function overlay(now) {
+    const beats = [], old = [];
+    if (!comparing) {
+      if (tab === 'timing') {
+        const beat = 60 / state.bpm, speed = state.speed / 100;
+        for (let i = Math.ceil((state.start - state.offset) / beat); ; i++) {
+          const t = (state.offset + i * beat - state.start) / speed;
+          if (t > Math.min(now, result.duration)) break;
+          beats.push({ t, bar: i % 4 === 0 });
+        }
+      }
+      const before = new Map(original.notes.map(n => [n.id, n]));
+      for (const note of result.notes) {
+        const was = before.get(note.id);
+        const s = result.shown(was.s), e = result.shown(was.e);
+        if (was.n !== note.n || Math.abs(s - note.s) > 0.01 || Math.abs(e - note.e) > 0.01) old.push({ n: was.n, s, e });
+      }
     }
-    if (mine) $('editRoll').scrollTop = Math.max(0, at * PX - $('editRoll').clientHeight * 0.6);
+    return { now, beats, old, selected };
+  }
+
+  // a click on the notes selects one, on the Notes tab
+  function pick(x, y, now) {
+    if (comparing) return;
+    const note = Roll.noteAt(x, y, result.notes, now);
+    if (!note) return;
+    if (tab !== 'notes') tab = 'notes';
+    selected = note.id;
+    refresh();
   }
 
   // ---------- open, save and close ----------
 
-  // onClose gets the new recording's title, or nothing
-  function open(stored, onClose) {
+  function open(stored, player) {
     const events = MidiFile.read(Takes.bytes(stored).buffer);
     original = Edit.parse(events);
     if (!original.notes.length) return false;
     take = { ...stored, events };
-    done = onClose;
+    host = player;
     state = Edit.defaults();
     const found = Edit.guess(original.notes);
     state.bpm = found.bpm;
     state.offset = found.offset;
     history = [];
     selected = null;
-    position = 0;
     tab = 'timing';
     $('editTitle').textContent = `Editing ${Takes.title(take)}`;
     document.body.classList.add('editing');
     $('editor').hidden = false;
-    makeKeyboard();
+    scrollTo(0, 0);
     refresh();
-    $('editRoll').scrollTop = 0;
     return true;
   }
 
   function close(saved) {
-    stop();
+    host.stop();
     take = result = null;
     history = [];
     document.body.classList.remove('editing');
     $('editor').hidden = true;
-    done(saved);
+    host.close(saved);
   }
 
   $('editClose').onclick = () => {
@@ -255,20 +173,10 @@
     close(name);
   };
   $('undoBtn').onclick = undo;
-  $('editPlay').onclick = () => play(false);
-  $('editOriginal').onclick = () => play(true);
-
-  // picking a note, or a place to play from
-  $('editNotes').onclick = e => {
-    const id = e.target.dataset.id;
-    if (id !== undefined && tab === 'notes') {
-      selected = +id;
-      refresh();
-    } else {
-      stop();
-      position = Math.min(result.duration, Math.max(0, (e.clientY - $('editNotes').getBoundingClientRect().top) / PX));
-      showPlayback();
-    }
+  $('editOriginal').onclick = () => {
+    host.stop();
+    comparing = !comparing;
+    show();
   };
 
   $('editTabs').onclick = e => {
@@ -335,5 +243,5 @@
   });
   addEventListener('beforeunload', e => { if (take && changed()) e.preventDefault(); });
 
-  globalThis.Editor = { open, get active() { return !!take; } };
+  globalThis.Editor = { open, pick, overlay, get active() { return !!take; } };
 })();
