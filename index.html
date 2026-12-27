@@ -47,6 +47,50 @@
   </section>
 </div>
 
+<section class="app editor" id="editor" aria-label="Editor" hidden>
+  <header>
+    <span class="logo" id="editTitle"></span>
+    <button class="btn sp" id="undoBtn" title="Ctrl+Z">↶ Undo</button>
+    <button class="btn" id="editClose">✕ Close</button>
+  </header>
+  <div class="body">
+    <div class="roll" id="editRoll"><div id="editNotes"></div></div>
+    <div class="keys" id="editKeys"></div>
+    <div class="tool"><button class="btn main" id="editPlay">▶ Play</button><button class="btn" id="editOriginal">Hear original</button>
+      <span class="mut">Faint outlines show where notes were before.</span></div>
+    <div class="tool"><span class="chips" id="editTabs"><button class="btn" data-value="timing">Timing</button><button class="btn" data-value="notes">Notes</button><button class="btn" data-value="loudness">Loudness</button><button class="btn" data-value="trim">Trim</button></span></div>
+
+    <div data-panel="timing">
+      <div class="tool"><b>Tempo</b><input type="number" class="field short" id="bpm" min="30" max="300" aria-label="Tempo in BPM"><span class="mut">BPM</span>
+        <button class="btn" id="guessBtn">Guess</button><button class="btn" id="tapBtn">Tap</button>
+        <span class="mut">first beat</span><button class="btn" id="beatUp" aria-label="Move the beat lines up">▲</button><button class="btn" id="beatDown" aria-label="Move the beat lines down">▼</button></div>
+      <div class="tool"><b>Snap to</b><span class="chips" id="gridChips"><button class="btn" data-value="0">Off</button><button class="btn" data-value="1">1/4</button><button class="btn" data-value="2">1/8</button><button class="btn" data-value="4">1/16</button><button class="btn" data-value="3">1/8 triplet</button></span></div>
+      <div class="tool"><b>Strength</b><input type="range" id="strength" min="0" max="100" aria-label="Strength"><span class="mut" id="strengthText"></span></div>
+      <div class="tool"><b>Also</b><button class="btn" id="ends">Note ends too</button><button class="btn" id="chords">Keep chords together</button></div>
+    </div>
+
+    <div data-panel="notes">
+      <div class="tool" id="noteButtons"><b id="selText"></b><button class="btn" id="lower">◀ Lower</button><button class="btn" id="higher">Higher ▶</button>
+        <button class="btn" id="earlier">▲ Earlier</button><button class="btn" id="later">▼ Later</button><button class="btn del" id="deleteNote">✕ Delete note</button></div>
+      <div class="tool"><b>Whole recording</b><span class="mut" id="transposeText"></span>
+        <span class="chips" id="transposeChips"><button class="btn" data-value="-12">−1 octave</button><button class="btn" data-value="-1">−1</button><button class="btn" data-value="1">+1</button><button class="btn" data-value="12">+1 octave</button></span></div>
+    </div>
+
+    <div data-panel="loudness">
+      <div class="tool"><b>Even out</b><input type="range" id="even" min="0" max="100" aria-label="Even out"><span class="mut" id="evenText"></span></div>
+      <div class="tool"><b>Volume</b><input type="range" id="volume" min="-50" max="50" aria-label="Volume"><span class="mut" id="volumeText"></span></div>
+    </div>
+
+    <div data-panel="trim">
+      <div class="tool"><b>Start at</b><input type="range" id="trimStart" min="0" max="1000" aria-label="Start at"><span class="mut" id="startText"></span></div>
+      <div class="tool"><b>End at</b><input type="range" id="trimEnd" min="0" max="1000" aria-label="End at"><span class="mut" id="endText"></span></div>
+      <div class="tool"><b>Tempo change</b><span class="chips" id="speedChips"><button class="btn" data-value="50">50%</button><button class="btn" data-value="75">75%</button><button class="btn" data-value="100">100%</button><button class="btn" data-value="125">125%</button><button class="btn" data-value="150">150%</button></span></div>
+    </div>
+
+    <div class="tool end"><span class="mut">The original is never changed.</span><button class="btn main sp" id="saveCopy">Save</button></div>
+  </div>
+</section>
+
 <p class="note" id="message" role="status"></p>
 <p class="help">
   No MIDI keyboard? Click or tap the piano, or play on the computer keyboard: <kbd>A</kbd> to <kbd>'</kbd> are white keys,
@@ -62,6 +106,8 @@ by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target
 <script src="synth.js"></script>
 <script src="roll.js"></script>
 <script src="recordings.js"></script>
+<script src="edit.js"></script>
+<script src="editor.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

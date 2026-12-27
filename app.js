@@ -198,7 +198,7 @@
   }
 
   async function open(file) {
-    if (!file || recording || countdown) return;
+    if (!file || recording || countdown || Editor.active) return;
     if (unsaved && !confirm('Your last recording is not saved. Open another file anyway?')) return;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -231,6 +231,16 @@
     }
     message('');
     update();
+  }
+
+  function edit(take) {
+    pause();
+    message('');
+    const opened = Editor.open(take, saved => {
+      if (saved) message(`Saved as ${saved}.`);
+      update();
+    });
+    if (!opened) message('There are no notes to edit in this recording.');
   }
 
   function startRename(take) {
@@ -334,6 +344,7 @@
       const current = song?.id === take.id, name = Takes.title(take);
       return row(current ? 'item on' : 'item', name, `${when(take.created)} · ${clockText(take.duration)}`,
         listenButton(current, name, () => listen(take)),
+        button('✂ Edit', 'btn', `Edit ${name}`, () => edit(take), busy),
         button('✎ Rename', 'btn', `Rename ${name}`, () => startRename(take), busy),
         button('↓ Download', 'btn', `Download ${name}`, () => download(Takes.bytes(take), fileName(name))),
         askDelete(button('✕ Delete', 'btn del', `Delete ${name}`, null, busy), take));
@@ -398,7 +409,7 @@
     live = live.filter(n => n.e === null || (t - n.e) * Roll.SPEED < 3000);
     const layers = [{ notes: live, now: t }];
     if (song && showSong) layers.unshift({ notes: song.notes, now: position });
-    Roll.draw(layers);
+    if (!Editor.active) Roll.draw(layers);
     requestAnimationFrame(frame);
   }
 

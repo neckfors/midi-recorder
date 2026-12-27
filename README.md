@@ -25,6 +25,21 @@ Type a name under **Name new recordings** to get `gardens #1`, `gardens #2` and 
 `Recording #1`, `Recording #2`. The next number is always one above the highest in the list for that name
 (capital letters do not matter), so gaps are not filled. The downloaded file gets the same name.
 
+## Edit a recording
+
+Press **✂ Edit** on a recording. The notes run downwards above a keyboard. Saving makes a new
+recording (the next number for that name), so the original is never changed.
+
+- **Timing:** snap notes to the beat (quantize), with adjustable strength. The tempo is guessed from
+  your playing; correct it, tap it or move the first beat if the lines do not match. Playing to a
+  steady beat gives the best result.
+- **Notes:** click a note to move it up or down in pitch or time, or delete it. You can also
+  transpose the whole recording.
+- **Loudness:** even out uneven playing, and change the volume.
+- **Trim:** cut the start or end, and change the speed.
+
+**Undo** (Ctrl+Z) steps back, and **Hear original** plays the recording as it was.
+
 ## Watch a recording
 
 Press **Open file** (or drop the file on the page). Notes rise from an 88-key piano as they were

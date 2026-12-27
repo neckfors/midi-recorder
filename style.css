@@ -59,6 +59,28 @@ a.btn:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
 .item .field{flex:1;min-width:140px;border-color:#a78bfa}
 .item.new{border-style:dashed}
 .speed{position:relative}
+body.editing>.app:not(.editor),body.editing>.help{display:none}
+.editor{max-width:1000px}
+.editor .body{padding:0 20px 16px}
+.editor .btn{padding:8px 14px}
+.editor .roll{height:max(220px,min(440px,calc(100vh - 420px)));overflow-y:auto;overflow-x:hidden;scrollbar-width:none;background:#07070d;border:1px solid #ffffff14;border-radius:12px 12px 0 0}
+#editNotes{position:relative;min-height:100%}
+#editNotes i,#editNotes b,#editNotes u{position:absolute;border-radius:4px}
+#editNotes b{left:0;right:0;height:1px;background:#ffffff17;pointer-events:none}
+#editNotes b.bar{background:#ffffff47}
+#editNotes .n{background:linear-gradient(135deg,#a78bfa,#22d3ee);cursor:pointer}
+#editNotes .n.sel{background:#fbbf24;box-shadow:0 0 0 2px #fff}
+#editNotes .old{border:1px solid #ffffff55;pointer-events:none}
+#editNotes u{left:0;right:0;height:2px;background:#fb7185;pointer-events:none}
+.keys{position:relative;height:44px;background:#000;border-radius:0 0 8px 8px;overflow:hidden}
+.keys i,.keys s{position:absolute;top:0;bottom:1px;background:#fff;border:solid #000;border-width:0 1px 0 0;border-radius:0 0 3px 3px}
+.keys s{z-index:1;bottom:18px;background:#111;border:0}
+.keys .on{background:#a78bfa}
+.tool{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.tool b{min-width:130px}
+.tool input[type=range]{max-width:340px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.field.short{width:84px;padding:7px 14px}
 .menu{position:absolute;z-index:4;bottom:calc(100% + 8px);right:0;display:flex;flex-direction:column;gap:2px;padding:6px;min-width:90px;background:#171724;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 12px 32px #000a}
 .menu button{border:0;background:none;border-radius:9px;padding:8px 14px;font-weight:600}
 .menu button:hover{background:#ffffff1c}
