@@ -35,12 +35,14 @@
       <button class="btn" id="speedBtn" title="Playback speed" aria-expanded="false">1×</button>
       <div class="menu" id="speedMenu" hidden></div>
     </div>
-    <button class="btn main" id="saveBtn" disabled>Save .mid file</button>
+    <label class="naming"><span class="mut">Name new recordings</span>
+      <input type="text" class="field" id="nameInput" placeholder="Recording" maxlength="60" autocomplete="off">
+      <span class="mut" id="nextName"></span></label>
   </footer>
 
   <section class="takes" aria-labelledby="takesTitle">
     <h2 id="takesTitle">Your recordings <span class="mut">· kept in this browser</span></h2>
-    <p class="mut" id="noTakes">Nothing yet. Every take you record is saved here automatically.</p>
+    <p class="mut" id="noTakes">Nothing yet. Every take you record is kept here automatically.</p>
     <ul id="takeList"></ul>
   </section>
 </div>

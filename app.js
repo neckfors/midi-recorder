@@ -6,12 +6,14 @@
   let recording = null;   // { start, events } while recording
   let countdown = null;   // { until, timer } before recording starts
   const COUNTDOWN = 5;
-  let song = null;        // { events, notes, duration, name, id if kept in the browser }
+  let song = null;        // { events, notes, duration, name, id if kept in the browser, else bytes }
   let playing = false;
   let showSong = false;   // draw the song at the playback position
   let position = 0, next = 0, lastTick = 0, speed = 1;
   let unsaved = false;
   let live = [];          // notes played live, on the performance clock
+  let editing = null;     // { id, value, focus } while a recording is being renamed
+  const NAME_KEY = 'midi-recorder.name';
 
   // ---------- notes ----------
 
@@ -106,15 +108,16 @@
     const cut = Math.max(0, first - 0.5);
     for (const e of events) e.t = Math.max(0, e.t - cut);
 
-    const d = new Date(), two = n => String(n).padStart(2, '0');
-    const name = `recording-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.mid`;
+    const name = Takes.nextTitle($('nameInput').value);
     song = makeSong(events, name);
     position = 0;
-    const take = Takes.add(MidiFile.write(events), name, song.duration);
+    const bytes = MidiFile.write(events);
+    const take = Takes.add(bytes, name, song.duration);
     song.id = take?.id;
+    song.bytes = bytes;
     unsaved = !take;
     message(take ? 'Recording done. It is kept in your list below.'
-      : 'This browser could not keep the recording. Save the .mid file now.');
+      : 'This browser could not keep the recording. Download it from the list now.');
     update();
   }
 
@@ -172,9 +175,16 @@
     message(`Saved ${name} to your downloads folder.`);
   }
 
-  function save() {
-    download(MidiFile.write(song.events), song.name);
+  const fileName = name => `${name.replace(/[\\/:*?"<>|]/g, '-')}.mid`;
+
+  // the loaded song when it is not in the list: an opened file, or a take the browser refused
+  function keep() {
+    const take = Takes.add(song.bytes, song.name, song.duration);
+    if (!take) return message('This browser could not keep it in the list.');
+    song.id = take.id;
     unsaved = false;
+    message('Kept in your list.');
+    update();
   }
 
   function load(loaded) {
@@ -191,7 +201,9 @@
     if (!file || recording || countdown) return;
     if (unsaved && !confirm('Your last recording is not saved. Open another file anyway?')) return;
     try {
-      const loaded = makeSong(MidiFile.read(await file.arrayBuffer()), file.name);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const loaded = makeSong(MidiFile.read(bytes.buffer), file.name.replace(/\.midi?$/i, ''));
+      loaded.bytes = bytes;
       if (!loaded.notes.length) throw new Error('There are no notes in this file.');
       load(loaded);
     } catch (error) {
@@ -204,7 +216,7 @@
   function listen(take) {
     if (song?.id === take.id) return playing ? pause() : play();
     if (unsaved && !confirm('Your last recording is not saved. Play another one anyway?')) return;
-    const loaded = makeSong(MidiFile.read(Takes.bytes(take).buffer), take.file);
+    const loaded = makeSong(MidiFile.read(Takes.bytes(take).buffer), Takes.title(take));
     loaded.id = take.id;
     load(loaded);
   }
@@ -218,6 +230,21 @@
       position = 0;
     }
     message('');
+    update();
+  }
+
+  function startRename(take) {
+    editing = { id: take.id, value: Takes.title(take), focus: true };
+    showTakes();
+  }
+
+  function endRename(save) {
+    const name = editing.value.trim();
+    if (save && name) {
+      if (!Takes.rename(editing.id, name)) return message('Could not rename the recording.');
+      if (song?.id === editing.id) song.name = name;
+    }
+    editing = null;
     update();
   }
 
@@ -254,34 +281,82 @@
     const disarm = () => set(...idle, false);
     button.onclick = e => {
       if (!button.classList.contains('armed')) {
-        set('✓ Confirm', `Confirm deleting recording ${take.number}, this cannot be undone`, true);
+        set('✓ Confirm', `Confirm deleting ${Takes.title(take)}, this cannot be undone`, true);
         armed = { button, disarm };
       } else if (e.detail < 2) remove(take); // a double-click alone does not delete
     };
     return button;
   }
 
+  function button(text, className, label, action, disabled = false) {
+    const b = element('button', className, text);
+    b.setAttribute('aria-label', label);
+    b.disabled = disabled;
+    b.onclick = action;
+    return b;
+  }
+
+  function row(className, title, details, ...controls) {
+    const item = element('li', className);
+    const name = element('span', 'name', title);
+    name.append(element('small', '', details));
+    item.append(name, ...controls);
+    return item;
+  }
+
+  function renameRow() {
+    const item = element('li', 'item on');
+    const field = element('input', 'field');
+    field.id = 'renameInput';
+    field.maxLength = 60;
+    field.value = editing.value;
+    field.setAttribute('aria-label', 'New name');
+    field.oninput = () => { editing.value = field.value; };
+    field.onkeydown = e => {
+      if (e.key === 'Enter') endRename(true);
+      else if (e.key === 'Escape') endRename(false);
+    };
+    item.append(field,
+      button('✓ Save', 'btn main', 'Save the name', () => endRename(true)),
+      button('Cancel', 'btn', 'Cancel renaming', () => endRename(false)));
+    return item;
+  }
+
   function showTakes() {
     const takes = Takes.list(), busy = !!(recording || countdown);
-    $('noTakes').hidden = takes.length > 0;
-    $('takeList').replaceChildren(...takes.map(take => {
-      const current = song?.id === take.id, on = current && playing;
-      const item = element('li', current ? 'item on' : 'item');
-      const title = element('span', 'name', `Recording ${take.number}`);
-      title.append(element('small', '', `${when(take.created)} · ${clockText(take.duration)}`));
-      const button = (text, className, action, disabled) => {
-        const b = element('button', className, text);
-        b.setAttribute('aria-label', `${text.slice(2) || text} recording ${take.number}`);
-        b.disabled = disabled;
-        b.onclick = action;
-        return b;
-      };
-      item.append(title,
-        button(on ? '❚❚ Pause' : '▶ Listen', on ? 'btn main' : 'btn', () => listen(take), busy),
-        button('↓ Download', 'btn', () => download(Takes.bytes(take), take.file), false),
-        askDelete(button('✕ Delete', 'btn del', null, busy), take));
-      return item;
-    }));
+    const typing = document.activeElement?.id === 'renameInput';
+    const listenButton = (current, name, action) => {
+      const on = current && playing;
+      return button(on ? '❚❚ Pause' : '▶ Listen', on ? 'btn main' : 'btn', `${on ? 'Pause' : 'Listen to'} ${name}`, action, busy);
+    };
+    const rows = takes.map(take => {
+      if (editing?.id === take.id) return renameRow();
+      const current = song?.id === take.id, name = Takes.title(take);
+      return row(current ? 'item on' : 'item', name, `${when(take.created)} · ${clockText(take.duration)}`,
+        listenButton(current, name, () => listen(take)),
+        button('✎ Rename', 'btn', `Rename ${name}`, () => startRename(take), busy),
+        button('↓ Download', 'btn', `Download ${name}`, () => download(Takes.bytes(take), fileName(name))),
+        askDelete(button('✕ Delete', 'btn del', `Delete ${name}`, null, busy), take));
+    });
+    if (song && !song.id) {
+      const controls = [
+        listenButton(true, song.name, () => playing ? pause() : play()),
+        button('+ Keep in list', 'btn main', `Keep ${song.name} in the list`, keep, busy),
+      ];
+      // a take the browser refused exists nowhere else
+      if (unsaved) controls.push(button('↓ Download', 'btn', `Download ${song.name}`, () => {
+        download(song.bytes, fileName(song.name));
+        unsaved = false;
+      }));
+      rows.unshift(row('item on new', song.name, `${unsaved ? 'Recording' : 'Opened file'} · ${clockText(song.duration)} · not kept`, ...controls));
+    }
+    $('noTakes').hidden = rows.length > 0;
+    $('takeList').replaceChildren(...rows);
+    if (editing && (editing.focus || typing)) {
+      editing.focus = false;
+      $('renameInput')?.focus();
+    }
+    $('nextName').textContent = `next: ${Takes.nextTitle($('nameInput').value)}`;
   }
   addEventListener('storage', () => showTakes()); // changed in another tab
 
@@ -295,7 +370,6 @@
     $('recBtn').title = countdown ? 'Cancel countdown' : recording ? 'Stop recording' : 'Record';
     $('recBtn').setAttribute('aria-label', $('recBtn').title);
     $('playBtn').disabled = $('seek').disabled = !song || !!countdown;
-    $('saveBtn').disabled = !song || !!countdown;
     $('openBtn').disabled = !!(recording || countdown);
     $('playBtn').textContent = playing ? '❚❚' : '▶';
     $('playBtn').title = playing ? 'Pause' : 'Play';
@@ -333,7 +407,12 @@
   let seeking = false;
   $('recBtn').onclick = () => countdown ? cancelCountdown() : recording ? stopRecording() : startRecording();
   $('playBtn').onclick = () => playing ? pause() : play();
-  $('saveBtn').onclick = save;
+  try { $('nameInput').value = localStorage.getItem(NAME_KEY) || ''; } catch { /* storage blocked */ }
+  $('nameInput').oninput = () => {
+    try { localStorage.setItem(NAME_KEY, $('nameInput').value); } catch { /* storage blocked */ }
+    $('nextName').textContent = `next: ${Takes.nextTitle($('nameInput').value)}`;
+  };
+  $('nameInput').onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); };
   $('openBtn').onclick = () => $('fileInput').click();
   $('fileInput').onchange = e => { open(e.target.files[0]); e.target.value = ''; };
   $('seek').oninput = e => { seeking = true; seekTo(e.target.value / 1000 * song.duration); lastTick = now(); };
@@ -406,6 +485,7 @@
   canvas.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !Roll.keyAt(e.clientX, e.clientY)) return;
     e.preventDefault();
+    document.activeElement?.blur(); // so the computer keyboard plays again
     canvas.setPointerCapture(e.pointerId);
     point(e);
   });
@@ -428,7 +508,7 @@
   let octave = 4;
 
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input[type=text], #renameInput')) return;
     const index = layout.indexOf(e.code);
     if (index < 0 && !['Space', 'KeyZ', 'KeyX'].includes(e.code)) return;
     if (e.code === 'Space' && e.target.matches('button') && e.target.matches(':focus-visible')) return;
